@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>風量・風速・ダクト計算</title>
+  <style>
+    body{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;margin:0;background:#0b0c10;color:#e9eef5}
+    .wrap{max-width:820px;margin:0 auto;padding:18px}
+    .card{background:#14161a;border:1px solid #252a33;border-radius:16px;padding:16px;margin:12px 0}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;font-size:12px;color:#a8b3c2;margin-bottom:6px}
+    input{width:100%;padding:10px;border-radius:12px;border:1px solid #252a33;background:#0f1116;color:#e9eef5}
+    button{padding:10px 12px;border-radius:12px;border:1px solid #252a33;background:#0f1116;color:#e9eef5;cursor:pointer}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .result{font-size:18px;font-weight:700;margin-top:10px}
+    .muted{color:#a8b3c2;font-size:12px}
+    @media (max-width:720px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>風量・風速・ダクト計算</h1>
+  <div class="muted">単位：風速 m/s、風量 m³/min、径/短手/長手 mm</div>
+
+  <div class="card">
+    <h2>直管丸ダクト（風量計算）</h2>
+    <div class="grid">
+      <div><label>風速 V (m/s)</label><input id="rv_v" type="number" step="any"></div>
+      <div><label>ダクト径 d (mm)</label><input id="rv_d" type="number" step="any"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button onclick="calcRoundFlow()">計算</button>
+      <button onclick="clearIds(['rv_v','rv_d','rv_q'])">クリア</button>
+    </div>
+    <div class="result">風量 Q：<span id="rv_q">-</span> m³/min</div>
+  </div>
+
+  <div class="card">
+    <h2>直管丸ダクト（風速計算）</h2>
+    <div class="grid">
+      <div><label>風量 Q (m³/min)</label><input id="rq_q" type="number" step="any"></div>
+      <div><label>ダクト径 d (mm)</label><input id="rq_d" type="number" step="any"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button onclick="calcRoundVelocity()">計算</button>
+      <button onclick="clearIds(['rq_q','rq_d','rq_v'])">クリア</button>
+    </div>
+    <div class="result">風速 V：<span id="rq_v">-</span> m/s</div>
+  </div>
+
+  <div class="card">
+    <h2>丸ダクト径（径計算）</h2>
+    <div class="grid">
+      <div><label>風量 Q (m³/min)</label><input id="rd_q" type="number" step="any"></div>
+      <div><label>風速 V (m/s)</label><input id="rd_v" type="number" step="any"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button onclick="calcRoundDiameter()">計算</button>
+      <button onclick="clearIds(['rd_q','rd_v','rd_d'])">クリア</button>
+    </div>
+    <div class="result">ダクト径 d：<span id="rd_d">-</span> mm</div>
+  </div>
+
+  <div class="card">
+    <h2>直管角ダクト（風量計算）</h2>
+    <div class="grid">
+      <div><label>風速 V (m/s)</label><input id="rv2_v" type="number" step="any"></div>
+      <div><label>短手 a (mm)</label><input id="rv2_a" type="number" step="any"></div>
+      <div><label>長手 b (mm)</label><input id="rv2_b" type="number" step="any"></div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button onclick="calcRectFlow()">計算</button>
+      <button onclick="clearIds(['rv2_v','rv2_a','rv2_b','rv2_q'])">クリア</button>
+    </div>
+    <div class="result">風量 Q：<span id="rv2_q">-</span> m³/min</div>
+  </div>
+</div>
+
+<script>
+  const num = (id) => {
+    const v = document.getElementById(id).value;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const setText = (id, value) => document.getElementById(id).textContent = value;
+
+  function areaRound(d_mm){
+    const d_m = d_mm / 1000;
+    return Math.PI * d_m * d_m / 4;
+  }
+  function areaRect(a_mm, b_mm){
+    return (a_mm/1000) * (b_mm/1000);
+  }
+  function fmt(x, digits=3){
+    if (!Number.isFinite(x)) return "-";
+    return x.toFixed(digits);
+  }
+  function guardPositive(...vals){
+    return vals.every(v => Number.isFinite(v) && v > 0);
+  }
+  function clearIds(ids){
+    ids.forEach(id=>{
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.tagName === "INPUT") el.value = "";
+      else el.textContent = "-";
+    });
+  }
+
+  // 直管丸ダクト（風量）
+  function calcRoundFlow(){
+    const V = num("rv_v");
+    const d = num("rv_d");
+    if(!guardPositive(V,d)) return setText("rv_q","入力エラー（0より大きく）");
+    const Q = V * areaRound(d) * 60;
+    setText("rv_q", fmt(Q,3));
+  }
+
+  // 直管丸ダクト（風速）
+  function calcRoundVelocity(){
+    const Q = num("rq_q");
+    const d = num("rq_d");
+    if(!guardPositive(Q,d)) return setText("rq_v","入力エラー（0より大きく）");
+    const V = Q / (areaRound(d) * 60);
+    setText("rq_v", fmt(V,3));
+  }
+
+  // 丸ダクト径
+  function calcRoundDiameter(){
+    const Q = num("rd_q");
+    const V = num("rd_v");
+    if(!guardPositive(Q,V)) return setText("rd_d","入力エラー（0より大きく）");
+    const d_mm = Math.sqrt((4*Q)/(Math.PI*V*60)) * 1000;
+    setText("rd_d", fmt(d_mm,1));
+  }
+
+  // 直管角ダクト（風量）
+  function calcRectFlow(){
+    const V = num("rv2_v");
+    const a = num("rv2_a");
+    const b = num("rv2_b");
+    if(!guardPositive(V,a,b)) return setText("rv2_q","入力エラー（0より大きく）");
+    const Q = V * areaRect(a,b) * 60;
+    setText("rv2_q", fmt(Q,3));
+  }
+</script>
+</body>
+</html>
